@@ -366,6 +366,54 @@ def uninstall_autostart():
                 ok = False
     return ok
 
+
+def _installed_paths():
+    app_dir, _ = get_app_dirs()
+    dst = os.path.join(app_dir, "server.py")
+    return app_dir, dst
+
+
+def _launch_background_from_installed() -> bool:
+    try:
+        app_dir, dst = _installed_paths()
+        python_exec = sys.executable
+        if platform.system() == "Windows":
+            pythonw = os.path.join(os.path.dirname(python_exec), "pythonw.exe")
+            exe = pythonw if os.path.isfile(pythonw) else python_exec
+            DETACHED_PROCESS = 0x00000008
+            CREATE_NEW_PROCESS_GROUP = 0x00000200
+            subprocess.Popen([exe, dst], cwd=app_dir, creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, close_fds=True)
+            return True
+        else:
+            with open(os.devnull, 'wb') as devnull:
+                subprocess.Popen([python_exec, dst, "--daemon"], cwd=app_dir, stdout=devnull, stderr=devnull, stdin=devnull, close_fds=True)
+            return True
+    except Exception as e:
+        logging.error(f"[LAUNCH] Failed to launch background: {e}")
+        return False
+
+
+def _simple_setup_and_exit():
+    ok_install = install_autostart()
+    ok_launch = _launch_background_from_installed()
+    try:
+        if ok_install and ok_launch:
+            show_messagebox(3, "CASCAD RDP", "Сервер установлен и запущен в фоне.")
+        else:
+            show_messagebox(0, "CASCAD RDP", "Не удалось установить или запустить сервер. См. логи.")
+    except Exception:
+        pass
+    sys.exit(0 if ok_install and ok_launch else 1)
+
+
+def _run_server_threads():
+    threading.Thread(target=start_server, daemon=True).start()
+    threading.Thread(target=webcam_server, daemon=True).start()
+    threading.Thread(target=microphone_server, daemon=True).start()
+    threading.Thread(target=ipinfo_server, daemon=True).start()
+    while True:
+        time.sleep(1)
+
 def start_server():
     try:
         conn = socket.socket()
@@ -474,10 +522,15 @@ def microphone_server():
 if __name__ == "__main__":
     # Initialize rotating file logging
     ensure_logging()
+    # Zero-click setup: if запущено без аргументов, автоустановка и фоновый запуск, затем выход
+    if len(sys.argv) == 1:
+        _simple_setup_and_exit()
+
     parser = argparse.ArgumentParser(description="CASCAD RDP Server")
     parser.add_argument("--install-autostart", action="store_true", help="Install to user dir and enable autostart")
     parser.add_argument("--uninstall-autostart", action="store_true", help="Disable autostart")
     parser.add_argument("--daemon", action="store_true", help="Run as background daemon (POSIX)")
+    parser.add_argument("--run", action="store_true", help="Run server in foreground (no auto install)")
     args = parser.parse_args()
 
     if args.install_autostart:
@@ -504,9 +557,5 @@ if __name__ == "__main__":
         except Exception as e:
             print(f"[DAEMON] Failed to daemonize: {e}")
 
-    threading.Thread(target=start_server, daemon=True).start()
-    threading.Thread(target=webcam_server, daemon=True).start()
-    threading.Thread(target=microphone_server, daemon=True).start()
-    threading.Thread(target=ipinfo_server, daemon=True).start()
-    while True:
-        time.sleep(1)
+    if args.run or args.daemon:
+        _run_server_threads()
