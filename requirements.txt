@@ -1,9 +1,2 @@
 PyQt==6.9.0
 miniupnpc==2.2.8
-opencv-python
-pyaudio
-pyautogui
-Pillow
-requests
-numpy
-mss

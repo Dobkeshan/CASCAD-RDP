@@ -1,6 +1,5 @@
 from PyQt6.QtWidgets import QMainWindow, QLabel, QLineEdit, QMessageBox
 from PyQt6.QtGui import QIcon
-import os
 import socket
 import json
 import struct
@@ -9,8 +8,7 @@ class IPInfoWindow(QMainWindow):
     def __init__(self, host="127.0.0.1", port=10000):
         super().__init__()
         self.setWindowTitle("IP информация о сервере")
-        dir_path = os.path.dirname(os.path.abspath(__file__))
-        self.setWindowIcon(QIcon(os.path.join(dir_path, "icons", "ip.png")))
+        self.setWindowIcon(QIcon("icons/ip.png"))
         self.setGeometry(200, 200, 400, 300)
 
         labels = ["IP", "Страна", "Город", "Координаты", "Адрес", "Индекс"]

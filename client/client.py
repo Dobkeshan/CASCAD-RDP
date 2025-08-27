@@ -59,12 +59,6 @@ class Client(QMainWindow):
         self.relay_host = "127.0.0.1"  
         self.relay_port = 5050
 
-        # Initialize attributes to safe defaults
-        self.sock = None
-        self.receiver = None
-        self.server_ip = None
-        self.dragging = False
-
         self.bar = QToolBar()
         self.bar.setIconSize(QSize(32, 32))
         self.addToolBar(self.bar)
@@ -123,14 +117,11 @@ class Client(QMainWindow):
         try:
             msg = json.dumps(event_dict).encode('utf-8')
             length = struct.pack(">I", len(msg))
-            if self.sock:
-                self.sock.sendall(length + msg)
+            self.sock.sendall(length + msg)
         except:
             pass
 
     def map_coords(self, event):
-        if not self.screen_label.pixmap():
-            return 0, 0
         pixmap_size = self.screen_label.pixmap().size()
         label_size = self.screen_label.size()
         x_ratio = pixmap_size.width() / label_size.width()
@@ -273,8 +264,8 @@ class Client(QMainWindow):
             self.msgbox.setText("Вы уверены, что хотите выключить сервер?")
             self.msgbox.setWindowIcon(QIcon(dir_path + r"/icons/shutdown.png"))
             self.msgbox.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-            res = self.msgbox.exec()
-            if res == QMessageBox.StandardButton.Yes:
+            self.msgbox.exec()
+            if self.msgbox.StandardButton == QMessageBox.StandardButton.Yes:
                 try:
                     msg = json.dumps({"type": "shutdown"}).encode("utf-8")
                     length = struct.pack(">I", len(msg))
@@ -295,8 +286,8 @@ class Client(QMainWindow):
             self.msgbox.setText("Вы уверены, что хотите перезагрузить сервер?")
             self.msgbox.setWindowIcon(QIcon(dir_path + r"/icons/reboot.png"))
             self.msgbox.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-            res = self.msgbox.exec()
-            if res == QMessageBox.StandardButton.Yes:
+            self.msgbox.exec()
+            if self.msgbox.StandardButton == QMessageBox.StandardButton.Yes:
                 try:
                     msg = json.dumps({"type": "reboot"}).encode("utf-8")
                     length = struct.pack(">I", len(msg))
@@ -317,8 +308,8 @@ class Client(QMainWindow):
             self.msgbox.setText("Вы уверены, что хотите отправить сервер в спящий режим?")
             self.msgbox.setWindowIcon(QIcon(dir_path + r"/icons/reboot.png"))
             self.msgbox.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-            res = self.msgbox.exec()
-            if res == QMessageBox.StandardButton.Yes:
+            self.msgbox.exec()
+            if self.msgbox.StandardButton == QMessageBox.StandardButton.Yes:
                 try:
                     msg = json.dumps({"type": "sleep"}).encode("utf-8")
                     length = struct.pack(">I", len(msg))
@@ -335,12 +326,7 @@ class Client(QMainWindow):
             QMessageBox.warning(self, "Нет изображения", "Сначала подключитесь к серверу.")
             return
         filename = f"screenshot_{QDateTime.currentDateTime().toString('yyyyMMdd_HHmmss')}.jpg"
-        screenshots_dir = os.path.join(dir_path, "screenshots")
-        try:
-            os.makedirs(screenshots_dir, exist_ok=True)
-        except Exception:
-            pass
-        path = os.path.join(screenshots_dir, filename)
+        path = os.path.join(dir_path + r"/screenshots/", filename)
         self.screen_label.pixmap().save(path, "JPG")
         QMessageBox.information(self, "Скриншот", f"Сохранено как: {filename}")
 
