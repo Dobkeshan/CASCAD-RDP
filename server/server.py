@@ -15,6 +15,11 @@ import miniupnpc
 import os
 import subprocess
 import platform
+import argparse
+import sys
+import shutil
+import logging
+from logging.handlers import RotatingFileHandler
 try:
     import mss
 except Exception:
@@ -45,6 +50,39 @@ if platform.system() == "Windows":
     except Exception:
         pass
 fps_control = {"fps": 60}
+
+
+def get_app_dirs():
+    system_name = platform.system()
+    if system_name == "Windows":
+        base = os.environ.get("APPDATA", os.path.expanduser("~\\AppData\\Roaming"))
+        app_dir = os.path.join(base, "CASCAD_RDP")
+        autostart = None
+    elif system_name == "Darwin":
+        base = os.path.expanduser("~/Library/Application Support")
+        app_dir = os.path.join(base, "CASCAD_RDP")
+        autostart = os.path.expanduser("~/Library/LaunchAgents/com.cascad.rdp.server.plist")
+    else:
+        base = os.path.expanduser("~/.local/share")
+        app_dir = os.path.join(base, "cascad_rdp")
+        autostart = os.path.expanduser("~/.config/autostart/cascad_rdp.desktop")
+    return app_dir, autostart
+
+
+def ensure_logging():
+    app_dir, _ = get_app_dirs()
+    try:
+        os.makedirs(app_dir, exist_ok=True)
+    except Exception:
+        pass
+    log_path = os.path.join(app_dir, "server.log")
+    handler = RotatingFileHandler(log_path, maxBytes=1_000_000, backupCount=3, encoding='utf-8')
+    fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
+    handler.setFormatter(fmt)
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    if not any(isinstance(h, RotatingFileHandler) for h in root.handlers):
+        root.addHandler(handler)
 
 def show_messagebox(msg_type, title, message):
     if platform.system() == "Windows":
@@ -207,9 +245,131 @@ def _perform_power_action(action):
     except Exception as e:
         print(f"[POWER] Ошибка выполнения действия {action}: {e}")
 
+
+def _windows_set_run_key(command: str):
+    try:
+        import winreg
+    except Exception:
+        return False
+    key_path = r"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.SetValueEx(key, "CASCAD_RDP", 0, winreg.REG_SZ, command)
+        logging.info("[AUTOSTART] Windows Run key set")
+        return True
+    except Exception as e:
+        logging.error(f"[AUTOSTART] Failed to set Run key: {e}")
+        return False
+
+
+def _windows_unset_run_key():
+    try:
+        import winreg
+    except Exception:
+        return False
+    key_path = r"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_ALL_ACCESS) as key:
+            try:
+                winreg.DeleteValue(key, "CASCAD_RDP")
+            except FileNotFoundError:
+                pass
+        logging.info("[AUTOSTART] Windows Run key removed")
+        return True
+    except Exception as e:
+        logging.error(f"[AUTOSTART] Failed to remove Run key: {e}")
+        return False
+
+
+def install_autostart():
+    app_dir, autostart = get_app_dirs()
+    os.makedirs(app_dir, exist_ok=True)
+    src = os.path.abspath(__file__)
+    dst = os.path.join(app_dir, "server.py")
+    try:
+        shutil.copy2(src, dst)
+        logging.info(f"[INSTALL] Copied server to {dst}")
+    except Exception as e:
+        logging.error(f"[INSTALL] Copy failed: {e}")
+        return False
+
+    system_name = platform.system()
+    python_exec = sys.executable
+    if system_name == "Windows":
+        pythonw = os.path.join(os.path.dirname(python_exec), "pythonw.exe")
+        cmd = f'"{pythonw if os.path.isfile(pythonw) else python_exec}" "{dst}"'
+        return _windows_set_run_key(cmd)
+    elif system_name == "Darwin":
+        plist_path = autostart
+        plist_dir = os.path.dirname(plist_path)
+        os.makedirs(plist_dir, exist_ok=True)
+        plist = f'''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.cascad.rdp.server</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{python_exec}</string>
+        <string>{dst}</string>
+    </array>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>WorkingDirectory</key><string>{app_dir}</string>
+    <key>StandardOutPath</key><string>{os.path.join(app_dir, 'server.log')}</string>
+    <key>StandardErrorPath</key><string>{os.path.join(app_dir, 'server.log')}</string>
+</dict>
+</plist>'''
+        try:
+            with open(plist_path, 'w', encoding='utf-8') as f:
+                f.write(plist)
+            logging.info(f"[AUTOSTART] LaunchAgents plist written: {plist_path}")
+            return True
+        except Exception as e:
+            logging.error(f"[AUTOSTART] Failed to write plist: {e}")
+            return False
+    else:
+        desktop_dir = os.path.expanduser("~/.config/autostart")
+        os.makedirs(desktop_dir, exist_ok=True)
+        desktop_path = autostart
+        desktop = f'''[Desktop Entry]
+Type=Application
+Name=CASCAD RDP Server
+Exec={python_exec} {dst}
+X-GNOME-Autostart-enabled=true
+NoDisplay=false
+Terminal=false
+'''
+        try:
+            with open(desktop_path, 'w', encoding='utf-8') as f:
+                f.write(desktop)
+            logging.info(f"[AUTOSTART] .desktop file written: {desktop_path}")
+            return True
+        except Exception as e:
+            logging.error(f"[AUTOSTART] Failed to write .desktop: {e}")
+            return False
+
+
+def uninstall_autostart():
+    app_dir, autostart = get_app_dirs()
+    system_name = platform.system()
+    ok = True
+    if system_name == "Windows":
+        ok = _windows_unset_run_key() and ok
+    else:
+        if autostart and os.path.isfile(autostart):
+            try:
+                os.remove(autostart)
+                logging.info(f"[AUTOSTART] Removed {autostart}")
+            except Exception as e:
+                logging.error(f"[AUTOSTART] Failed to remove autostart: {e}")
+                ok = False
+    return ok
+
 def start_server():
     try:
         conn = socket.socket()
+        conn.settimeout(5)
         conn.connect((RELAY_HOST, RELAY_PORT))
         print(f"[RELAY] Подключено к {RELAY_HOST}:{RELAY_PORT}")
         handle_client(conn)
@@ -312,9 +472,41 @@ def microphone_server():
         conn.close()
 
 if __name__ == "__main__":
+    # Initialize rotating file logging
+    ensure_logging()
+    parser = argparse.ArgumentParser(description="CASCAD RDP Server")
+    parser.add_argument("--install-autostart", action="store_true", help="Install to user dir and enable autostart")
+    parser.add_argument("--uninstall-autostart", action="store_true", help="Disable autostart")
+    parser.add_argument("--daemon", action="store_true", help="Run as background daemon (POSIX)")
+    args = parser.parse_args()
+
+    if args.install_autostart:
+        ok = install_autostart()
+        sys.exit(0 if ok else 1)
+    if args.uninstall_autostart:
+        ok = uninstall_autostart()
+        sys.exit(0 if ok else 1)
+
+    if args.daemon and platform.system() != "Windows":
+        try:
+            if os.fork() > 0:
+                sys.exit(0)
+            os.setsid()
+            if os.fork() > 0:
+                sys.exit(0)
+            sys.stdout.flush()
+            sys.stderr.flush()
+            with open(os.devnull, 'r') as devnull:
+                os.dup2(devnull.fileno(), sys.stdin.fileno())
+            with open(os.devnull, 'a+') as devnull:
+                os.dup2(devnull.fileno(), sys.stdout.fileno())
+                os.dup2(devnull.fileno(), sys.stderr.fileno())
+        except Exception as e:
+            print(f"[DAEMON] Failed to daemonize: {e}")
+
     threading.Thread(target=start_server, daemon=True).start()
     threading.Thread(target=webcam_server, daemon=True).start()
     threading.Thread(target=microphone_server, daemon=True).start()
     threading.Thread(target=ipinfo_server, daemon=True).start()
     while True:
-        time.sleep(1)    
+        time.sleep(1)
