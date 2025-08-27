@@ -26,18 +26,26 @@ def handle_pair(conn1, conn2):
 def relay_server():
     print(f"[RELAY] Ожидание 2 подключений на {HOST}:{PORT}...")
     server = socket.socket()
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind((HOST, PORT))
     server.listen(2)
 
     while True:
-        conn, addr = server.accept()
-        print(f"[RELAY] Подключение от {addr}")
-        clients.append(conn)
+        try:
+            conn, addr = server.accept()
+            print(f"[RELAY] Подключение от {addr}")
+            clients.append(conn)
+        except Exception as e:
+            print(f"[RELAY] Ошибка accept: {e}")
+            continue
 
         if len(clients) == 2:
             print("[RELAY] Связываю клиентов...")
-            c1, c2 = clients.pop(0), clients.pop(0)
-            handle_pair(c1, c2)
+            try:
+                c1, c2 = clients.pop(0), clients.pop(0)
+                handle_pair(c1, c2)
+            except Exception as e:
+                print(f"[RELAY] Ошибка связывания: {e}")
             print("[RELAY] Готов к новым соединениям.")
 
 if __name__ == "__main__":

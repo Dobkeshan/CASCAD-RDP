@@ -1,13 +1,15 @@
 from PyQt6.QtWidgets import QMainWindow, QLabel, QMessageBox
 from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QPixmap, QIcon
+import os
 import socket
 
 class WebcamWindow(QMainWindow):
     def __init__(self, ip="127.0.0.1", port=9998):
         super().__init__()
         self.setWindowTitle("Вебкамера")
-        self.setWindowIcon(QIcon("icons/webcam.png"))
+        dir_path = os.path.dirname(os.path.abspath(__file__))
+        self.setWindowIcon(QIcon(os.path.join(dir_path, "icons", "webcam.png")))
         self.setGeometry(100, 100, 640, 480)
 
         self.label = QLabel(self)
