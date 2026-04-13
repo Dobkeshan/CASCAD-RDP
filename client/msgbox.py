@@ -12,20 +12,28 @@ class MsgBoxWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Диалоговое окно")
         self.setWindowIcon(QIcon(dir_path + "/icons/msgbox.png"))
-        self.setFixedSize(300, 300)
+        # Responsive sizing
+        self.setMinimumSize(400, 400)
+        self.setFixedSize(500, 450)
 
         central = QWidget()
         self.setCentralWidget(central)
 
         layout = QVBoxLayout()
+        layout.setSpacing(12)
+        layout.setContentsMargins(20, 20, 20, 20)
         central.setLayout(layout)
 
         layout.addWidget(QLabel("Заголовок:"))
         self.title_edit = QLineEdit()
+        self.title_edit.setMinimumHeight(40)
+        self.title_edit.setPlaceholderText("Введите заголовок окна")
         layout.addWidget(self.title_edit)
 
         layout.addWidget(QLabel("Сообщение:"))
         self.message_edit = QLineEdit()
+        self.message_edit.setMinimumHeight(40)
+        self.message_edit.setPlaceholderText("Введите текст сообщения")
         layout.addWidget(self.message_edit)
 
         layout.addWidget(QLabel("Тип сообщения:"))
@@ -36,13 +44,16 @@ class MsgBoxWindow(QMainWindow):
         self.question_radio = QRadioButton("Вопрос (Да/Нет)")
         self.info_radio = QRadioButton("Информация")
         self.info_radio.setChecked(True)
-
-        for i, radio in enumerate([self.error_radio, self.warning_radio, self.question_radio, self.info_radio]):
-            self.radio_group.addButton(radio, i)
+        
+        # Style radio buttons for better touch targets
+        for radio in [self.error_radio, self.warning_radio, self.question_radio, self.info_radio]:
+            radio.setStyleSheet("QRadioButton { font-size: 12pt; padding: 8px; }")
+            self.radio_group.addButton(radio)
             layout.addWidget(radio)
 
         button_layout = QHBoxLayout()
         self.send_btn = QPushButton("Отправить")
+        self.send_btn.setMinimumHeight(45)
         self.send_btn.clicked.connect(self.send_msgbox)
         button_layout.addWidget(self.send_btn)
         layout.addLayout(button_layout)

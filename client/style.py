@@ -1,9 +1,11 @@
 def cascad_style():
     return """
+/* Main Window - Cross-platform adaptive */
 QMainWindow {
     background-color: #f1f1f1;
 }
 
+/* Toolbar with responsive gradient */
 QToolBar {
     background: qlineargradient(
         x1:0, y1:0, x2:0, y2:1,
@@ -20,6 +22,7 @@ QToolBar {
     spacing: 4px;
 }
 
+/* Tool buttons with adaptive sizing */
 QToolButton {
     background: qlineargradient(
         x1:0, y1:0, x2:0, y2:1,
@@ -29,7 +32,9 @@ QToolButton {
         stop:1.0 #93c6ef);
     border: 1px solid #6caee0;
     border-radius: 5px;
-    padding: 2px 4px;
+    padding: 4px 8px;
+    min-width: 60px;
+    min-height: 50px;
 }
 
 QToolButton:hover {
@@ -51,6 +56,7 @@ QToolButton:pressed {
     border: 1px solid #3a94c8;
 }
 
+/* Push buttons with modern styling */
 QPushButton {
     background: qlineargradient(
         x1:0, y1:0, x2:0, y2:1,
@@ -61,9 +67,10 @@ QPushButton {
         stop:1.0 #9cd1f7);
     border: 1px solid #72b6ec;
     border-radius: 6px;
-    padding: 6px 14px;
+    padding: 8px 16px;
     color: #1a1a1a;
     font-weight: bold;
+    min-height: 36px;
 }
 
 QPushButton:hover {
@@ -85,24 +92,136 @@ QPushButton:pressed {
     border: 1px solid #368fc9;
 }
 
+QPushButton:disabled {
+    background: #d0d0d0;
+    border: 1px solid #a0a0a0;
+    color: #808080;
+}
+
+/* Line edits with better touch targets */
 QLineEdit {
     background-color: white;
     border: 1px solid #a0a0a0;
-    padding: 4px;
-    border-radius: 2px;
+    border-radius: 4px;
+    padding: 8px 12px;
+    min-height: 36px;
+    selection-background-color: #4a90d9;
+    selection-color: white;
 }
 
+QLineEdit:focus {
+    border: 1px solid #4a90d9;
+}
+
+/* Message boxes */
 QMessageBox {
     background-color: #fdfdfd;
 }
 
+QMessageBox QLabel {
+    color: #1a1a1a;
+    font-size: 12pt;
+    padding: 10px;
+}
+
+/* Labels with adaptive font */
 QLabel {
     color: #1a1a1a;
     font-size: 11pt;
 }
 
+/* Status bar */
 QStatusBar {
     background: #e5e5e5;
     border-top: 1px solid #999;
+    padding: 4px;
+}
+
+QStatusBar QLabel {
+    color: #333;
+    font-size: 10pt;
+}
+
+/* Scroll areas for responsive content */
+QScrollArea {
+    border: none;
+    background: transparent;
+}
+
+/* Radio buttons and checkboxes */
+QRadioButton {
+    spacing: 8px;
+    font-size: 11pt;
+}
+
+QRadioButton::indicator {
+    width: 20px;
+    height: 20px;
+}
+
+QCheckBox {
+    spacing: 8px;
+    font-size: 11pt;
+}
+
+QCheckBox::indicator {
+    width: 20px;
+    height: 20px;
+}
+
+/* Dialog windows */
+QDialog {
+    background-color: #f5f5f5;
+}
+
+/* Menu bars */
+QMenuBar {
+    background-color: #f1f1f1;
+    border-bottom: 1px solid #ddd;
+    padding: 4px;
+}
+
+QMenuBar::item:selected {
+    background-color: #d0e8ff;
+    border-radius: 4px;
+}
+
+QMenu {
+    background-color: white;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 4px;
+}
+
+QMenu::item:selected {
+    background-color: #4a90d9;
+    color: white;
+    border-radius: 4px;
+}
+
+/* Combo boxes */
+QComboBox {
+    background: white;
+    border: 1px solid #a0a0a0;
+    border-radius: 4px;
+    padding: 6px 12px;
+    min-height: 36px;
+}
+
+QComboBox:hover {
+    border: 1px solid #4a90d9;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+
+QComboBox::down-arrow {
+    image: none;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #555;
+    margin-right: 8px;
 }
 """
