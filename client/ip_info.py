@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QMainWindow, QLabel, QLineEdit, QMessageBox
+from PyQt6.QtWidgets import QMainWindow, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget, QScrollArea
 from PyQt6.QtGui import QIcon
 import os
 import socket
@@ -11,21 +11,41 @@ class IPInfoWindow(QMainWindow):
         self.setWindowTitle("IP информация о сервере")
         dir_path = os.path.dirname(os.path.abspath(__file__))
         self.setWindowIcon(QIcon(os.path.join(dir_path, "icons", "ip.png")))
-        self.setGeometry(200, 200, 400, 300)
+        # Responsive sizing
+        self.setMinimumSize(500, 400)
+        self.setGeometry(200, 200, 550, 450)
+        
+        # Create scrollable content
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        scroll_content = QWidget()
+        layout = QVBoxLayout()
+        layout.setSpacing(12)
+        layout.setContentsMargins(20, 20, 20, 20)
+        scroll_content.setLayout(layout)
+        scroll_area.setWidget(scroll_content)
+        self.setCentralWidget(scroll_area)
 
         labels = ["IP", "Страна", "Город", "Координаты", "Адрес", "Индекс"]
         self.fields = {}
 
-        for i, label_text in enumerate(labels):
-            label = QLabel(label_text + ":", self)
-            label.move(20, 30 + i * 40)
-            field = QLineEdit(self)
-            field.setGeometry(120, 30 + i * 40, 250, 25)
+        for label_text in labels:
+            # Label with styling
+            label = QLabel(label_text + ":")
+            label.setStyleSheet("font-weight: bold; font-size: 11pt;")
+            layout.addWidget(label)
+            
+            # Read-only field with minimum height
+            field = QLineEdit()
+            field.setMinimumHeight(40)
             field.setReadOnly(True)
+            field.setPlaceholderText("Загрузка...")
             self.fields[label_text] = field
+            layout.addWidget(field)
 
         try:
             sock = socket.socket()
+            sock.settimeout(5)
             sock.connect((host, port))
 
             msg = json.dumps({"type": "get_ip_info"}).encode("utf-8")

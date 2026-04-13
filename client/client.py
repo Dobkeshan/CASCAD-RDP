@@ -7,6 +7,14 @@ from PyQt6.QtWidgets import *
 from PyQt6.QtGui import *
 from PyQt6.QtCore import *
 
+# Enable High DPI scaling for cross-platform support
+if hasattr(Qt, 'AA_EnableHighDpiScaling'):
+    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
+if hasattr(Qt, 'AA_UseHighDpiPixmaps'):
+    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
+if hasattr(Qt, 'AA_DisableHighDpiScaling'):
+    QApplication.setAttribute(Qt.AA_DisableHighDpiScaling)
+
 import style
 from connect import ConnectWindow
 from webcam import WebcamWindow
@@ -54,6 +62,9 @@ class Client(QMainWindow):
         self.main_icon = QIcon(dir_path + r"/icons/icon.png")
         self.setWindowTitle("CASCAD RDP")
         self.setWindowIcon(self.main_icon)
+        
+        # Set minimum size for responsive design
+        self.setMinimumSize(800, 600)
 
         self.use_relay = False  
         self.relay_host = "127.0.0.1"  
@@ -65,20 +76,35 @@ class Client(QMainWindow):
         self.server_ip = None
         self.dragging = False
 
+        # Create toolbar with responsive sizing
         self.bar = QToolBar()
-        self.bar.setIconSize(QSize(32, 32))
+        icon_size = max(24, min(32, int(self.screen().logicalDotsPerInch() / 3)))
+        self.bar.setIconSize(QSize(icon_size, icon_size))
+        self.bar.setMovable(False)
+        self.bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.addToolBar(self.bar)
 
+        # Create scroll area for responsive screen display
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        
         self.screen_label = QLabel()
         self.screen_label.setScaledContents(True)
         self.screen_label.setMouseTracking(True)
-        self.setCentralWidget(self.screen_label)
+        self.screen_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.screen_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        
+        self.scroll_area.setWidget(self.screen_label)
+        self.setCentralWidget(self.scroll_area)
 
+        # Toolbar actions with responsive icons
         self.connect_btn = QAction(QIcon(dir_path + r"/icons/connect.png"), "Подключиться", self)
         self.connect_btn.triggered.connect(self.show_connect_win)
         self.bar.addAction(self.connect_btn)
 
-        self.ipinfo_btn = QAction(QIcon(dir_path + r"/icons/ip.png"), "IP информация", self)
+        self.ipinfo_btn = QAction(QIcon(dir_path + r"/icons/ip.png"), "IP инфо", self)
         self.ipinfo_btn.triggered.connect(self.show_ipinfo_win)
         self.bar.addAction(self.ipinfo_btn)
 
@@ -94,30 +120,33 @@ class Client(QMainWindow):
         self.mic_btn.triggered.connect(self.show_microphone_win)
         self.bar.addAction(self.mic_btn)
 
-        self.msgbox_btn = QAction(QIcon(dir_path + r"/icons/msgbox.png"), "Диалоговое окно", self)
+        self.msgbox_btn = QAction(QIcon(dir_path + r"/icons/msgbox.png"), "Окно", self)
         self.msgbox_btn.triggered.connect(self.show_msgbox_win)
         self.bar.addAction(self.msgbox_btn)
 
         self.bar.addSeparator()
 
-        self.shutdown_btn = QAction(QIcon(dir_path + r"/icons/shutdown.png"), "Выключить сервер", self)
+        self.shutdown_btn = QAction(QIcon(dir_path + r"/icons/shutdown.png"), "Выключить", self)
         self.shutdown_btn.triggered.connect(self.send_shutdown)
         self.bar.addAction(self.shutdown_btn)
         
-        self.reboot_btn = QAction(QIcon(dir_path + r"/icons/reboot.png"), "Перезагрузить сервер", self)
+        self.reboot_btn = QAction(QIcon(dir_path + r"/icons/reboot.png"), "Перезагрузить", self)
         self.reboot_btn.triggered.connect(self.send_reboot)
         self.bar.addAction(self.reboot_btn)
 
-        self.sleep_btn = QAction(QIcon(dir_path + r"/icons/sleep.png"), "Спящий режим", self)
+        self.sleep_btn = QAction(QIcon(dir_path + r"/icons/sleep.png"), "Сон", self)
         self.sleep_btn.triggered.connect(self.send_sleep)
         self.bar.addAction(self.sleep_btn)
 
         self.bar.addSeparator()
 
-        self.relay_toggle = QAction("Исп. Relay", self)
+        self.relay_toggle = QAction("Relay", self)
         self.relay_toggle.setCheckable(True)
         self.relay_toggle.toggled.connect(self.toggle_relay_mode)
         self.bar.addAction(self.relay_toggle)
+        
+        # Status bar for responsive feedback
+        self.statusBar().showMessage("Готов к подключению")
 
     def send_event(self, event_dict):
         try:
@@ -224,6 +253,7 @@ class Client(QMainWindow):
             self.receiver = ScreenshotReceiver(sock)
             self.receiver.screenshot_received.connect(self.screen_label.setPixmap)
             self.receiver.start()
+            self.statusBar().showMessage(f"Подключено к: {self.server_ip}")
 
     def show_ipinfo_win(self):
         try:
@@ -347,9 +377,21 @@ class Client(QMainWindow):
     def closeEvent(self, event):
         if self.receiver:
             self.receiver.stop()
+        if self.sock:
+            try:
+                self.sock.close()
+            except:
+                pass
+        self.statusBar().showMessage("Отключено")
         event.accept()
 
 if __name__ == "__main__":
+    # Enable High DPI scaling for all platforms
+    if hasattr(Qt, 'AA_EnableHighDpiScaling'):
+        QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
+    if hasattr(Qt, 'AA_UseHighDpiPixmaps'):
+        QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
+    
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setStyleSheet(style.cascad_style())
